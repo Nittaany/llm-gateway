@@ -6,3 +6,9 @@ __pycache__/
 .launchd-label
 opencode.json.backup-*
 opencode.json.tmp
+.DS_Store
+.superpower/
+.superpowers/
+.impeccable/
+.impeccable*
+.github/modernize/

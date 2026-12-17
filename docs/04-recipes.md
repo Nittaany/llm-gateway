@@ -1,6 +1,6 @@
 # 04 — Recipes (operational runbook)
 
-> Copy-paste procedures for routine use. Commands assume the project lives at `~/dev/ai-ops` on macOS. Read the notes before running service-control or provider-configuration commands.
+> Copy-paste procedures for routine use. Run repository-relative commands from the repository root (`llm-gateway/`) on macOS. Read the notes before running service-control or provider-configuration commands.
 
 ## Recipe 1 — Start a normal work session
 
@@ -30,7 +30,7 @@ Replace the plist placeholder with the actual filename before running the comman
 The project controller is:
 
 ```bash
-"$HOME/dev/ai-ops/gateway/start_gateway.sh"
+./start_gateway.sh
 ```
 
 It checks the launchd-managed state and is designed to avoid killing an unknown process that owns port `4000`.
@@ -38,7 +38,7 @@ It checks the launchd-managed state and is designed to avoid killing an unknown 
 To inspect the runtime log:
 
 ```bash
-tail -f "$HOME/dev/ai-ops/gateway/gateway.log"
+tail -f ./gateway.log
 ```
 
 Review and redact logs before sharing them; application logs can contain request metadata, local paths, or error details.
@@ -60,26 +60,25 @@ lsof -nP -iTCP:4000 -sTCP:LISTEN
 List the aliases exposed by LiteLLM:
 
 ```bash
-GW="$HOME/dev/ai-ops/gateway"
-"$GW/bin/gw-models"
+bin/gw-models
 ```
 
 Test one alias through the gateway:
 
 ```bash
-"$GW/bin/gw-test-model" free-workhorse "Reply with exactly: GATEWAY_TEST_OK"
+bin/gw-test-model free-workhorse "Reply with exactly: GATEWAY_TEST_OK"
 ```
 
 Use the actual alias you want to test. A successful test confirms a response for that alias at that time; it does not test tool calling or guarantee future quota.
 
 ## Recipe 5 — Add or change a provider route
 
-1. Add the provider credential to `gateway/.env` using the variable name expected by the route. Do not paste the secret into a shell command, source file, or chat transcript.
-2. Add or edit the model entry in `gateway/config.yaml`. Set a unique `model_name`, the provider/model identifier, and the corresponding `os.environ/VARIABLE_NAME` reference.
+1. Add the provider credential to `.env` using the variable name expected by the route. Do not paste the secret into a shell command, source file, or chat transcript.
+2. Add or edit the model entry in `config.yaml`. Set a unique `model_name`, the provider/model identifier, and the corresponding `os.environ/VARIABLE_NAME` reference.
 3. Validate the YAML/configuration before restarting the service.
 4. Restart the managed LaunchAgent using Recipe 2.
 5. Test the new alias with Recipe 4.
-6. Record the provider, model identifier, observed result, and any quota limitation in `01-decision-log.md`. Do not record the credential value.
+6. Record the provider, model identifier, observed result, and any quota limitation in `docs/01-decision-log.md`. Do not record the credential value.
 
 Do not assume that a provider's free tier, model identifier, or tool-call support is permanent. Check current provider terms and test the configured route.
 
@@ -88,10 +87,8 @@ Do not assume that a provider's free tier, model identifier, or tool-call suppor
 Use the project launcher rather than calling a raw OpenCode process when you want the shared gateway configuration and environment:
 
 ```bash
-GW="$HOME/dev/ai-ops/gateway"
-
-"$GW/bin/gw-opencode" models
-"$GW/bin/gw-opencode" run \
+bin/gw-opencode models
+bin/gw-opencode run \
   --model opencode/gw-free-workhorse \
   "Reply with exactly: OPENCODE_GATEWAY_OK"
 ```
@@ -99,7 +96,7 @@ GW="$HOME/dev/ai-ops/gateway"
 To open the interactive TUI, run:
 
 ```bash
-"$HOME/dev/ai-ops/gateway/bin/gw-opencode"
+bin/gw-opencode
 ```
 
 Inside the TUI, use `/models` to select a generated gateway model. The `opencode/gw-*` names are OpenCode-side entries that map to bare LiteLLM aliases.
@@ -107,11 +104,10 @@ Inside the TUI, use `/models` to select a generated gateway model. The `opencode
 If OpenCode reports `No api key passed in` after an environment/key change, load the gateway environment and restart OpenCode's own service through the documented launcher workflow:
 
 ```bash
-GW="$HOME/dev/ai-ops/gateway"
-source "$GW/ai-env.sh" >/dev/null
+source ./ai-env.sh >/dev/null
 unset GATEWAY_API_KEY
-"$GW/bin/gw-opencode" service status
-"$GW/bin/gw-opencode" service restart
+bin/gw-opencode service status
+bin/gw-opencode service restart
 ```
 
 The known successful text smoke test returned `OPENCODE_GATEWAY_OK`. Tool calling still needs a separate test.
@@ -119,10 +115,10 @@ The known successful text smoke test returned `OPENCODE_GATEWAY_OK`. Tool callin
 ## Recipe 7 — Refresh OpenCode's generated model catalogue
 
 ```bash
-"$HOME/dev/ai-ops/gateway/bin/gw-sync-opencode-models"
+bin/gw-sync-opencode-models
 ```
 
-The helper reads the live LiteLLM `/v1/models` catalogue and updates generated `opencode/gw-*` entries in `gateway/opencode.json`. Review the resulting diff before committing it.
+The helper reads the live LiteLLM `/v1/models` catalogue and updates generated `opencode/gw-*` entries in `opencode.json`. Review the resulting diff before committing it.
 
 ## Recipe 8 — Use the graphical coding harness
 
@@ -132,17 +128,13 @@ Configure the graphical client to use:
 - **Client API key:** the value of `LITELLM_MASTER_KEY` from the local gateway environment.
 - **Model:** a bare LiteLLM alias, for example `bedrock-sonnet`.
 
-Do not put upstream Bedrock, Anthropic, Gemini, or other provider credentials in the client. Those remain in `gateway/.env`. The recorded Sonnet connection was reported working by the user; keep the setup under test after client or provider upgrades.
+Do not put upstream Bedrock, Anthropic, Gemini, or other provider credentials in the client. Those remain in `.env`. The recorded Sonnet connection was reported working by the user; keep the setup under test after client or provider upgrades.
 
 ## Recipe 9 — Use the wiretap for client diagnostics
 
 The wiretap is a temporary diagnostic proxy, not a normal part of the request path.
 
-1. Start it in a terminal:
-
-   ```bash
-   python3 "$HOME/dev/ai-ops/gateway/wiretap.py"
-   ```
+1. The optional `wiretap.py` debug script is not included in this repository. If you maintain a local copy, start it using that copy's instructions.
 
 2. Temporarily point the client to `http://127.0.0.1:4001` instead of port `4000`.
 3. Trigger one request and inspect `/tmp/roo_wiretap.log`.
@@ -165,8 +157,7 @@ Do **not** automatically run `kill`, `kill -9`, or `pkill -f litellm` against an
 Upgrade the package in the gateway virtual environment, then restart the managed service and verify health:
 
 ```bash
-GW="$HOME/dev/ai-ops/gateway"
-"$GW/venv/bin/pip" install --upgrade 'litellm[proxy]'
+./venv/bin/pip install --upgrade 'litellm[proxy]'
 ```
 
 Use Recipe 2 to restart the LaunchAgent, then run the health check from Recipe 1 and test at least one required alias with Recipe 4. Review LiteLLM release notes and dependency/database migration requirements before upgrading a production-like setup.

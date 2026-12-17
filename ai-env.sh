@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Shared .env loader + status report. Can be sourced from Bash or Zsh.
-# Usage: source ~/dev/ai-ops/gateway/ai-env.sh
+# Usage: source ./ai-env.sh
 
 # Resolve this file's path whether it is sourced from Bash or Zsh.
 if [ -n "${ZSH_VERSION:-}" ]; then
